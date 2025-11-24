@@ -1,0 +1,919 @@
+================================================================================
+STAKEHOLDER QUESTIONS - CONCISE VERSION
+Oral Boards Simulation Platform
+================================================================================
+
+Version: 1.0
+Last Updated: January 2025
+Purpose: Quick reference for stakeholder meetings
+Target Audience: Product Manager, Medical Advisor, Engineering Lead
+
+================================================================================
+CRITICAL QUESTIONS (MUST ANSWER BEFORE IMPLEMENTATION)
+================================================================================
+
+Q1: PRODUCT MODEL
+-----------------
+Question: Oral Boards Simulation vs Traditional Test-Taking vs Hybrid?
+
+Sub-questions:
+  1. Should we simulate the oral boards examiner-candidate interaction format?
+  2. Or should users fill out structured forms with their responses?
+  3. Can we support both models, or must we choose one?
+
+Options:
+  A) Oral Boards Simulation (examiner-candidate dialogue, phase-based, single case per simulation)
+  B) Traditional Test-Taking (form-based responses, multiple scenarios per test)
+  C) Hybrid (support both models)
+
+Recommendation: A (Oral Boards) - aligns with e2e-prd.md
+
+Impact:
+  - If A: Complete redesign needed (80% of code), but aligns with e2e-prd.md requirements
+  - If B: Continue with current implementation, but doesn't match e2e-prd.md
+  - If C: Most complex, support both models, doubles development effort
+
+Example:
+  - Oral Boards (A): Candidate types "I'd like to see the physical exam" -> Examiner responds with PE data -> Dialogue continues -> Proceeds through phases (Case Intro -> Workup -> Op Plan -> Intraop -> Complication -> Post-op -> Debrief)
+  - Traditional (B): User sees full scenario upfront -> Fills form fields (Diagnosis: ___, Reasoning: ___, Treatment Plan: ___) -> Submits -> Gets graded
+
+Decision Required: CRITICAL - Must decide before implementation
+
+
+Q2: CASE VS TEST STRUCTURE
+--------------------------
+Question: One Case = One Simulation, or Test contains multiple Cases?
+
+Sub-questions:
+  1. Are "Cases" and "Tests" the same thing, or different concepts?
+  2. Can one test contain multiple cases that a user completes sequentially?
+  3. Or is it: One Case = One Complete Simulation (user completes one case at a time)?
+  4. Should we maintain the Test concept for grouping/organization, or eliminate it?
+
+Options:
+  A) Case = One Complete Simulation (no "Test" concept)
+  B) Test contains multiple Cases (user completes all cases in a test)
+  C) Case and Test are synonyms (just different terminology)
+
+Recommendation: A (Case = One Complete Simulation)
+
+Impact:
+  - If A: Replace Test/Scenario models with Case/Phase models, simpler structure
+  - If B: Need both Test and Case models, more complex but allows grouping
+  - If C: Just rename existing models, minimal changes
+
+Example:
+  - Option A: "Infected Knee Wound" is a Case -> User starts it -> Goes through all 7 phases -> Completes it -> Gets evaluated. One Case = One complete simulation.
+  - Option B: "Surgical Trauma Test" contains multiple Cases: "Infected Knee Wound", "Open Fracture", "Compartment Syndrome" -> User takes the Test -> Goes through each Case sequentially.
+
+Decision Required: CRITICAL - Affects data model design
+
+
+Q3: SPECIALTY SCOPE
+-------------------
+Question: Surgical/ABPS, Dermatology, or Multi-specialty for POC?
+
+Sub-questions:
+  1. Is this surgical boards only (ABPS oral boards format)?
+  2. Or dermatology (as mentioned in simmed-prd.md)?
+  3. Or should we support multiple specialties from the start?
+  4. What's the primary target audience for the POC?
+  5. Can we add more specialties later, or must we decide now?
+
+Options:
+  A) Single specialty (Surgical/ABPS) for POC
+  B) Single specialty (Dermatology) for POC
+  C) Multi-specialty from start (Surgery, Dermatology, Emergency Medicine, etc.)
+
+Recommendation: A (Surgical/ABPS) for POC, expand later
+
+Impact:
+  - If A or B: Simpler, focused POC, easier to validate, can expand later
+  - If C: More complex, need specialty-specific features, broader appeal but more development time
+
+Example:
+  - Surgical/ABPS (A): Cases like "Infected knee wound with exposed hardware", "Breast reduction with hematoma", "Cleft lip repair" -> Focus on surgical technique, operative planning, complications
+  - Dermatology (B): Cases like "Psoriasis management", "Melanoma diagnosis", "Atopic dermatitis treatment" -> Focus on diagnosis, treatment protocols, patient counseling
+  - Multi-specialty (C): Support both surgical and dermatology from the start, plus others -> More complex but broader appeal
+
+Decision Required: CRITICAL - Affects case library and features
+
+
+Q4: TURN LIMIT ENFORCEMENT
+--------------------------
+Question: Hard stop at 18 turns, or warning at 15 + hard stop at 18?
+
+Sub-questions:
+  1. Should we show a warning when candidate reaches 15 turns (3 remaining)?
+  2. Should we hard stop at 18 turns (no exceptions)?
+  3. Or allow a grace period for completion (e.g., allow one final response)?
+  4. What happens if candidate tries to send a 19th message?
+  5. Should we allow candidates to continue with a score penalty, or strictly enforce the limit?
+
+Options:
+  A) Hard stop at 18 turns (no exceptions, case ends immediately)
+  B) Warning at 15 turns, hard stop at 18 (user-friendly but still strict)
+  C) Warning at 15, soft limit at 18 (can continue with score penalty)
+  D) Warning at 15, hard stop at 18, but allow "final response" (one extra turn to finish)
+
+Recommendation: B (Warning at 15, hard stop at 18)
+
+Impact:
+  - If A: Strict, realistic, but may frustrate users who are cut off mid-thought
+  - If B: User-friendly with warning, still strict, balances realism and UX
+  - If C: Flexible but complex, may reduce realism, harder to evaluate consistently
+  - If D: Balanced approach, allows completion but maintains limit
+
+Example:
+  - Turn 15: Candidate has used 15 turns, has 3 remaining -> System shows warning: "WARNING: You have 3 turns remaining"
+  - Turn 18: Candidate sends their 18th message -> Case ends immediately -> System evaluates
+  - Turn 19: Candidate tries to send another message -> System blocks it: "Case completed. You've reached the 18-turn limit."
+
+Decision Required: CRITICAL - Affects UX and session management
+
+
+Q5: INFORMATION DISCLOSURE PARSING
+----------------------------------
+Question: Keyword matching, LLM intent detection, or hybrid?
+
+Sub-questions:
+  1. Should we use simple keyword matching (fast but may miss variations)?
+  2. Or use LLM-based intent detection (accurate but slower and more expensive)?
+  3. Or combine both approaches (keyword first, LLM fallback)?
+  4. What's the acceptable accuracy rate (e.g., 95%+)?
+  5. What's the acceptable latency (e.g., <200ms)?
+  6. How do we handle ambiguous requests (e.g., "show me the results")?
+
+Options:
+  A) Keyword matching only (fast, but less accurate, may miss natural variations)
+  B) LLM intent detection only (accurate, but slower, more expensive per request)
+  C) Hybrid (keyword first, LLM fallback if keyword doesn't match)
+  D) Hybrid (LLM for all requests, with caching for common patterns)
+
+Recommendation: C (Hybrid: keyword first, LLM fallback)
+
+Impact:
+  - If A: Fast (<50ms) but may miss 10-20% of requests, frustrating for users
+  - If B: Accurate (95%+) but slower (500ms-2s), more expensive ($0.01-0.02 per request)
+  - If C: Balanced (fast for common requests, accurate for edge cases), moderate cost
+  - If D: Most accurate but most expensive, may be overkill for POC
+
+Example:
+  - Candidate types: "I'd like to see the physical exam findings" -> System matches keyword "physical exam" -> Recognizes as "PE" request -> Shows PE data (<50ms)
+  - Candidate types: "What are the lab results?" -> System matches keyword "lab" -> Recognizes as "Labs" request -> Shows lab data (<50ms)
+  - Candidate types: "Can you show me the imaging studies?" -> System matches keyword "imaging" -> Recognizes as "Imaging" request -> Shows imaging data (<50ms)
+  - Candidate types: "I want to know about the cultures" -> System matches keyword "culture" -> Recognizes as "Cultures" request -> Shows culture data (<50ms)
+  - If keyword matching fails -> System uses LLM intent detection -> More accurate but slower (500ms-2s)
+
+Decision Required: CRITICAL - Affects dialogue system design
+
+
+Q6: PHASE TRANSITION DETECTION
+-------------------------------
+Question: Explicit buttons, NLP detection, or both?
+
+Sub-questions:
+  1. Should we provide explicit buttons (e.g., "Next Phase", "Ready for Workup")?
+  2. Or detect natural language signals (e.g., "I'm ready for the operative plan")?
+  3. Or support both methods (buttons + NLP)?
+  4. What if candidate doesn't explicitly request transition - should examiner prompt them?
+  5. Should we allow candidates to go back to previous phases, or only forward progression?
+  6. What happens if candidate tries to skip phases?
+
+Options:
+  A) Explicit buttons only (clear UX but less natural, feels like a form)
+  B) NLP detection only (natural conversation flow but may miss signals)
+  C) Hybrid (explicit buttons + NLP detection, candidate can use either)
+  D) Hybrid (NLP primary, explicit buttons as fallback if NLP doesn't detect)
+
+Recommendation: C (Explicit buttons + NLP detection)
+
+Impact:
+  - If A: Clear UX, easy to implement, but less natural, may feel like a form
+  - If B: Natural conversation flow, but may miss transitions, candidates may get stuck
+  - If C: Best of both worlds, natural flow with clear fallback, more complex to implement
+  - If D: Natural with fallback, but may confuse users about when to use buttons
+
+Example:
+  - Explicit Button (A): Candidate clicks "Next Phase" or "Ready for Operative Plan" button -> System transitions to Op Plan phase
+  - NLP Detection (B): Candidate types "I'm ready to discuss the operative plan" -> System detects intent and transitions to Op Plan phase
+  - Hybrid (C): Candidate can either click button OR type natural language -> System handles both -> More flexible and user-friendly
+
+Decision Required: CRITICAL - Affects UX design
+
+
+Q7: HEURISTIC CHECK CONFIGURATION
+----------------------------------
+Question: Full regex editor, templates only, or templates + simple editor?
+
+Sub-questions:
+  1. Is regex/pattern matching too technical for medical educators?
+  2. Should we provide pre-built templates for common checks (e.g., "Early Antibiotics", "Tetanus Update")?
+  3. Or create a simple visual editor where educators can select check types and configure parameters?
+  4. Should we allow advanced users to write custom regex, or hide that complexity?
+  5. What's the typical technical proficiency of our target educators?
+  6. Can we use AI to generate regex patterns from natural language descriptions?
+
+Options:
+  A) Full regex editor (flexible, allows any pattern, but technical, may intimidate educators)
+  B) Template library only (simple, educators just select templates, but limited customization)
+  C) Templates + simple editor (educators can use templates or create simple checks via UI, advanced users can write regex)
+  D) Natural language description (educators describe checks in plain English, AI generates regex patterns)
+
+Recommendation: C (Templates + simple editor)
+
+Impact:
+  - If A: Most flexible but may be too technical, educators may avoid creating cases
+  - If B: Easiest for educators but limited customization, may not cover all use cases
+  - If C: Balanced approach, accessible to most educators, flexible for advanced users
+  - If D: Most user-friendly but complex to implement, requires AI integration, may have accuracy issues
+
+Example:
+  - Regex Pattern (A): /\b(IV|intravenous)\b.*\b(antibiotic|vancomycin|piperacillin)\b/i - Checks if candidate mentioned IV antibiotics (technical, may intimidate educators)
+  - Template (B): Educator selects "Early Antibiotics Check" from dropdown -> Pre-configured template -> Simple but limited customization
+  - Templates + Editor (C): Educator selects "Check for antibiotics" from dropdown -> Specifies "within first 2 turns" -> System generates regex -> Advanced users can edit regex directly
+
+Decision Required: CRITICAL - Affects case creation UX
+
+
+Q8: LLM MODEL SELECTION
+-----------------------
+Question: GPT-4 for both, GPT-4 examiner + GPT-3.5 judge, or Claude-3.5?
+
+Sub-questions:
+  1. Should we use GPT-4 or Claude-3.5 for the examiner role (dialogue generation)?
+  2. Should we use GPT-4 or GPT-3.5 for the judge role (evaluation)?
+  3. What's the acceptable cost per case (e.g., <$0.50, <$1.00)?
+  4. What's the monthly budget for LLM API calls?
+  5. Do we need fallback models if primary model is unavailable?
+  6. Should we use different models for different purposes (e.g., GPT-4 for judge, GPT-3.5 for examiner)?
+
+Options:
+  A) GPT-4 for both examiner and judge (best quality, highest cost ~$0.50-1.00 per case)
+  B) GPT-4 for examiner, GPT-3.5 for judge (balanced quality, moderate cost ~$0.30-0.50 per case)
+  C) Claude-3.5 for both (good quality, moderate cost ~$0.30-0.60 per case)
+  D) GPT-4 for examiner, Claude-3.5 for judge (mixed, ~$0.40-0.70 per case)
+
+Cost Estimates (per case, ~18 turns + evaluation):
+  - GPT-4: ~$0.50-1.00 per case
+  - GPT-3.5: ~$0.10-0.20 per case
+  - Claude-3.5: ~$0.30-0.60 per case
+
+Recommendation: A (GPT-4 for both) for POC, optimize later
+
+Impact:
+  - If A: Best quality, most consistent evaluation, but highest cost ($50-100/month for 100 cases)
+  - If B: Good quality, acceptable evaluation, moderate cost ($30-50/month for 100 cases)
+  - If C: Good quality, may have consistency issues, moderate cost ($30-60/month for 100 cases)
+  - If D: Mixed quality, may have consistency issues, moderate cost ($40-70/month for 100 cases)
+
+Example:
+  - Examiner Role (GPT-4): Candidate says "I'd like to see the physical exam" -> Examiner (GPT-4) generates: "The physical exam shows afebrile 37.6C, HR 92, lateral erythema 4x6 cm, sinus tract, exposed screw head..."
+  - Judge Role (GPT-4): After case completion, Judge (GPT-4) evaluates: "Candidate demonstrated excellent early antibiotic coverage (15/15), appropriate hardware strategy (23/25), good flap selection (14/15)... Overall: 85/100"
+  - Cost: With 18 turns + evaluation, GPT-4 costs ~$0.50-1.00 per case. 100 cases/month = $50-100/month.
+
+Budget Question: What's the monthly budget for LLM calls?
+
+Decision Required: CRITICAL - Affects cost and quality
+
+
+Q9: REAL-TIME VS BATCH EVALUATION
+---------------------------------
+Question: Evaluate only at end, or real-time hints during case?
+
+Sub-questions:
+  1. Should we provide real-time feedback during the case (e.g., "Good, you mentioned antibiotics")?
+  2. Or only evaluate after case completion (batch evaluation)?
+  3. Or provide both (real-time hints + final comprehensive evaluation)?
+  4. If real-time, should it be just hints or full scoring?
+  5. How does real-time feedback affect candidate behavior (does it help or distract)?
+
+Options:
+  A) Batch only (after case completion, comprehensive evaluation)
+  B) Real-time only (evaluate each turn, provide immediate feedback)
+  C) Both (real-time hints during case + final comprehensive evaluation at end)
+
+Recommendation: A (Batch only) for POC, add real-time later
+
+Impact:
+  - If A: Simpler architecture, lower cost (one evaluation per case), aligns with e2e-prd.md, but no learning during case
+  - If B: More educational, candidates learn as they go, but complex (evaluate every turn), expensive (18+ evaluations per case), may distract from case flow
+  - If C: Best UX (learning during case + comprehensive feedback at end), but most complex and expensive
+
+Example:
+  - Batch Only (A): Candidate completes all 7 phases -> Case ends -> System evaluates (2-3 minutes) -> Shows results with scores, feedback, safety gates
+  - Real-time (B): Candidate mentions "IV antibiotics" in Workup phase -> System immediately shows: "GOOD: Early antibiotic coverage detected" -> Candidate continues -> Final evaluation at end
+  - Both (C): Real-time hints during case ("GOOD: Early antibiotics", "CONSIDER: Tetanus status") + Comprehensive evaluation at end
+
+Decision Required: CRITICAL - Affects architecture complexity
+
+
+Q10: SESSION PERSISTENCE
+------------------------
+Question: Allow pause/resume, or time-boxed like real oral boards?
+
+Sub-questions:
+  1. Should cases be time-boxed like real oral boards (no pause/resume)?
+  2. Or allow candidates to pause and resume later (within time limits)?
+  3. If pause is allowed, what's the maximum pause duration (e.g., 24 hours)?
+  4. Should we apply a time penalty for pausing (e.g., deduct paused time from total)?
+  5. What happens if candidate doesn't resume within timeout period (e.g., session expires)?
+  6. Should we allow pause only between phases, or anytime during dialogue?
+
+Options:
+  A) No pause/resume (time-boxed like real oral boards, must complete in one sitting)
+  B) Pause/resume allowed (candidates can pause anytime, resume later within time limits)
+  C) Pause allowed but with time penalty (pause time deducted from total time, maintains time pressure)
+
+Recommendation: A (No pause) for POC, add later if needed
+
+Impact:
+  - If A: Realistic, maintains time pressure, simpler to implement, but less flexible, may frustrate users with interruptions
+  - If B: Flexible, user-friendly, accommodates interruptions, but less realistic, may reduce time pressure, more complex to implement
+  - If C: Balanced approach, maintains some time pressure while allowing flexibility, but complex to implement and explain
+
+Example:
+  - No Pause (A): Candidate starts case at 2:00 PM -> Must complete all 7 phases in one sitting -> Case ends at 2:30 PM -> Cannot pause and resume later
+  - Pause Allowed (B): Candidate starts case at 2:00 PM -> Pauses at 2:15 PM (after Workup phase) -> Resumes at 3:00 PM -> Continues from Op Plan phase -> Case ends at 3:20 PM
+  - Pause with Penalty (C): Candidate pauses for 10 minutes -> Time penalty applied (e.g., 2 minutes deducted from total time) -> Resumes with less time remaining
+
+Decision Required: CRITICAL - Affects session management
+
+
+================================================================================
+IMPORTANT QUESTIONS (SHOULD ANSWER SOON)
+================================================================================
+
+Q11: COMPLICATION BRANCH TRIGGERING
+------------------------------------
+Question: Automatic after Post-op, action-based, or examiner-determined?
+
+Sub-questions:
+  1. Should complications be automatic after Post-op phase (if case has complication)?
+  2. Or triggered based on candidate actions (e.g., if they miss something critical)?
+  3. Or should the examiner (AI) decide when to introduce complications?
+  4. Do all cases have complications, or are they optional?
+  5. Should complications be configurable per case (some cases have them, some don't)?
+  6. Can candidates skip complications, or are they mandatory if present?
+
+Options:
+  A) Automatic after Post-op phase (if case has complication branch)
+  B) Based on candidate actions (if they miss critical steps, trigger complication)
+  C) Examiner decides (AI determines if complication is needed based on performance)
+  D) Configurable per case (case creator decides trigger mechanism)
+
+Recommendation: A (Automatic if case has complication)
+
+Impact:
+  - If A: Predictable, consistent, easier to implement, but less dynamic
+  - If B: More realistic, adaptive, but complex to implement, may frustrate candidates
+  - If C: Most realistic, adaptive, but complex, may be inconsistent
+  - If D: Most flexible, but complex to configure and implement
+
+Example:
+  - Automatic (A): Case has complication branch -> Candidate completes Post-op phase -> System automatically transitions to Complication phase -> Examiner: "POD3: flap margin duskiness. Now what?"
+  - Action-based (B): Candidate misses critical step (e.g., doesn't mention antibiotics) -> System triggers complication -> Examiner: "The patient develops sepsis. What do you do?"
+  - Examiner-determined (C): Examiner (AI) evaluates candidate performance -> If candidate is struggling, examiner introduces complication -> If candidate is doing well, examiner skips complication
+
+Decision Required: IMPORTANT - Affects case design
+
+
+Q12: SCORING DISPLAY TIMING
+---------------------------
+Question: Only at end, real-time hints, or both?
+
+Sub-questions:
+  1. Should scores be displayed immediately after case completion?
+  2. Or should we show real-time hints during the case (without full scores)?
+  3. Or both (hints during case + full scores at end)?
+  4. If real-time, should it be just hints or actual scores?
+  5. How does real-time feedback affect candidate behavior (does it help or distract)?
+  6. Should candidates be able to see their progress during the case?
+
+Options:
+  A) Only at end (after case completion, comprehensive evaluation)
+  B) Real-time hints (during case, immediate feedback on actions)
+  C) Both (real-time hints during case + comprehensive scores at end)
+
+Recommendation: A (Only at end) for POC
+
+Impact:
+  - If A: Aligns with e2e-prd.md, maintains realism, no distractions, but no learning during case
+  - If B: More educational, candidates learn as they go, but may distract from case flow, may reduce challenge
+  - If C: Best learning experience, but most complex, may reduce realism
+
+Example:
+  - Only at End (A): Candidate completes all 7 phases -> Case ends -> System evaluates (2-3 minutes) -> Shows results page with scores, feedback, safety gates
+  - Real-time Hints (B): Candidate mentions "IV antibiotics" in Workup phase -> System immediately shows: "GOOD: Early antibiotic coverage detected" -> Candidate continues with confidence
+  - Both (C): Real-time hints during case ("GOOD: Early antibiotics", "CONSIDER: Tetanus status") + Comprehensive scores and feedback at end
+
+Decision Required: IMPORTANT - Affects UX
+
+
+Q13: CONVERSATION HISTORY LENGTH
+---------------------------------
+Question: Full conversation, sliding window, or summarized?
+
+Sub-questions:
+  1. Should we maintain full conversation history for evaluation?
+  2. Or only recent N turns (sliding window approach)?
+  3. Or summarize the conversation to fit token limits?
+  4. What's the token limit we need to work within (e.g., 8K, 32K)?
+  5. How do we handle cases that exceed token limits?
+  6. Should we use different strategies for examiner (needs recent context) vs judge (needs full context)?
+
+Options:
+  A) Full conversation (up to token limit, truncate if needed)
+  B) Recent N turns (sliding window, e.g., last 10 turns)
+  C) Summarized history (compress conversation to key points)
+
+Recommendation: A (Full conversation) with summarization if needed
+
+Impact:
+  - If A: Best evaluation quality, full context, but may exceed token limits, need truncation strategy
+  - If B: Fits token limits, but may miss early important actions, evaluation quality may suffer
+  - If C: Fits token limits, maintains key points, but may lose nuance, summarization adds complexity
+
+Example:
+  - Full Conversation (A): All 18 turns stored -> Evaluation uses all 18 turns -> May exceed 8K tokens if messages are long -> Need to truncate or summarize
+  - Sliding Window (B): Only last 10 turns stored -> Evaluation uses recent context -> May miss early important actions (e.g., early antibiotics in turn 2)
+  - Summarized (C): All 18 turns stored -> Summarized to key points -> Evaluation uses summary -> May lose nuance
+
+Decision Required: IMPORTANT - Affects evaluation quality
+
+
+Q14: EXAMINER PERSONALITY
+--------------------------
+Question: Consistent neutral/skeptical, varies by case, or configurable?
+
+Sub-questions:
+  1. Should examiner be consistently neutral and skeptical (per e2e-prd.md)?
+  2. Or can examiner personality vary by case (e.g., friendly vs challenging)?
+  3. Should examiner personality be configurable per case?
+  4. How does personality consistency affect evaluation quality?
+  5. Does varying personality make cases more engaging or less realistic?
+  6. Should we allow different examiner styles (e.g., supportive, challenging, neutral)?
+
+Options:
+  A) Consistent neutral/skeptical (per e2e-prd.md, same personality across all cases)
+  B) Varies by case (different personality per case, e.g., friendly vs challenging)
+  C) Configurable per case (case creator chooses examiner personality)
+
+Recommendation: A (Consistent) for POC
+
+Impact:
+  - If A: Consistent evaluation, aligns with e2e-prd.md, easier to implement, but may be less engaging
+  - If B: More engaging, varied experience, but may affect evaluation consistency, more complex
+  - If C: Most flexible, allows customization, but complex to implement, may affect evaluation consistency
+
+Example:
+  - Consistent Neutral/Skeptical (A): Examiner always says "Good. But why did you choose that approach?" or "What are the risks?" -> Same personality across all cases
+  - Varies by Case (B): Some cases have friendly examiner ("That's a good approach"), others have skeptical examiner ("Are you sure about that?") -> Different personality per case
+  - Configurable (C): Case creator can choose examiner personality -> Some cases have supportive examiner, others have challenging examiner
+
+Decision Required: IMPORTANT - Affects prompt engineering
+
+
+Q15: GOLDEN RESPONSES VISIBILITY
+---------------------------------
+Question: Show in feedback, never shown, or before case (learning mode)?
+
+Sub-questions:
+  1. Should golden responses (pearls/pitfalls) be shown to candidates?
+  2. If yes, when should they be shown (before case, after case, or both)?
+  3. Or should they only be used for evaluation (never shown to candidates)?
+  4. Should we have a "learning mode" where candidates can see pearls/pitfalls before starting?
+  5. How does showing golden responses affect the challenge level?
+  6. Should we show them in feedback to help candidates learn?
+
+Options:
+  A) Only in feedback (after case completion, shown in results)
+  B) Never shown (evaluation only, candidates never see them)
+  C) Shown before case (learning mode, candidates see them before starting)
+
+Recommendation: A (In feedback after case)
+
+Impact:
+  - If A: Educational, helps candidates learn, maintains challenge during case, but may reduce surprise
+  - If B: Most challenging, maintains realism, but less educational, candidates may not learn from mistakes
+  - If C: Most educational, helps candidates prepare, but reduces challenge, may feel like cheating
+
+Example:
+  - Only in Feedback (A): Candidate completes case -> Gets results -> Feedback shows: "Pearls: 'Retain stable hardware with adequate debridement and targeted antibiotics'", "Pitfalls: 'Covering without complete debridement'"
+  - Never Shown (B): Golden responses only used by LLM judge for evaluation -> Candidates never see them -> More challenging, but less educational
+  - Shown Before Case (C): Candidate starts case -> Sees "Learning Mode" -> Shows pearls/pitfalls before starting -> Less challenging, more educational
+
+Decision Required: IMPORTANT - Affects educational value
+
+
+Q16: LLM COST BUDGET
+--------------------
+Question: What's the monthly budget for LLM API calls?
+
+Sub-questions:
+  1. What's the expected monthly volume of cases (e.g., 100, 500, 1000)?
+  2. What's the acceptable monthly budget for LLM calls?
+  3. Should we optimize for cost (use cheaper models) or quality (use GPT-4)?
+  4. Can we use different models for different purposes (e.g., GPT-4 for examiner, GPT-3.5 for judge)?
+  5. Should we implement caching or other cost optimization strategies?
+  6. What's the cost per case we're targeting (e.g., <$0.50, <$1.00)?
+
+Options:
+  A) <$100/month (use GPT-3.5 for judge, optimize costs)
+  B) $100-500/month (GPT-4 for both, moderate volume)
+  C) $500-1000/month (GPT-4, high volume)
+  D) >$1000/month (scale aggressively, no cost constraints)
+
+Cost Estimates:
+  - 100 cases/month: GPT-4 = $50-100/month, GPT-3.5 = $10-20/month, Claude-3.5 = $30-60/month
+  - 500 cases/month: GPT-4 = $250-500/month, GPT-3.5 = $50-100/month, Claude-3.5 = $150-300/month
+  - 1000 cases/month: GPT-4 = $500-1000/month, GPT-3.5 = $100-200/month, Claude-3.5 = $300-600/month
+
+Impact:
+  - If A: Cost-effective, but may sacrifice evaluation quality
+  - If B: Balanced cost and quality, good for POC
+  - If C: High quality, but expensive, need high volume to justify
+  - If D: Best quality, but very expensive, need significant revenue
+
+Decision Required: IMPORTANT - Affects cost optimization
+
+
+Q17: CONCURRENT USERS
+---------------------
+Question: How many simultaneous sessions to support?
+
+Sub-questions:
+  1. How many concurrent sessions do we expect for POC (e.g., 10-50)?
+  2. How many concurrent sessions do we expect for production (e.g., 100-1000)?
+  3. What's the peak load we need to handle (e.g., during exam season)?
+  4. Should we design for POC scale or production scale from the start?
+  5. What's the acceptable response time degradation under load?
+  6. Do we need auto-scaling, or can we use fixed capacity?
+
+Options:
+  A) <50 concurrent (single instance, simple deployment)
+  B) 50-200 concurrent (horizontal scaling, multiple instances)
+  C) 200-1000 concurrent (cluster, distributed architecture)
+  D) >1000 concurrent (distributed, auto-scaling, complex infrastructure)
+
+Impact:
+  - If A: Simplest deployment, lowest cost, but limited capacity
+  - If B: Moderate complexity, good for production, requires load balancing
+  - If C: Complex deployment, high capacity, requires distributed architecture
+  - If D: Most complex, highest capacity, requires sophisticated infrastructure
+
+Decision Required: IMPORTANT - Affects architecture
+
+
+Q18: RESPONSE TIME SLA
+---------------------
+Question: Target response time for examiner?
+
+Sub-questions:
+  1. What's the target response time (e.g., <1s, 1-2.5s, 2.5-5s)?
+  2. What's the acceptable maximum response time (e.g., 95th percentile)?
+  3. Should we use caching to improve response times?
+  4. Can we pre-generate common examiner responses?
+  5. Should we show loading indicators for long responses?
+  6. What's the acceptable degradation under load?
+
+Options:
+  A) <1s (very fast, requires aggressive caching and optimization)
+  B) 1-2.5s (acceptable, per e2e-prd.md, typical LLM response time)
+  C) 2.5-5s (slower but acceptable, may need optimization)
+  D) >5s (too slow, unacceptable)
+
+Recommendation: B (1-2.5s) per e2e-prd.md
+
+Impact:
+  - If A: Best UX, but requires complex caching, may sacrifice quality
+  - If B: Good balance, aligns with e2e-prd.md, achievable with LLM
+  - If C: Acceptable but not ideal, may frustrate users
+  - If D: Poor UX, users may abandon, unacceptable
+
+Decision Required: IMPORTANT - Affects UX
+
+
+Q19: STORAGE REQUIREMENTS
+--------------------------
+Question: Expected number of cases and sessions?
+
+Sub-questions:
+  1. How many cases do we expect for POC (e.g., 10-50)?
+  2. How many cases do we expect for production (e.g., 100-1000)?
+  3. How many sessions per case (e.g., 10-100)?
+  4. How long should we retain session data (e.g., 30 days, 1 year, forever)?
+  5. Should we archive old sessions, or keep all data?
+  6. What's the expected growth rate (e.g., 10% per month)?
+
+Options:
+  A) <100 cases, <1000 sessions (small, simple database design)
+  B) 100-500 cases, 1,000-10,000 sessions (medium, need indexing and optimization)
+  C) 500-2000 cases, 10,000-100,000 sessions (large, need partitioning and archiving)
+  D) >2000 cases, >100,000 sessions (very large, need distributed database and archiving)
+
+Impact:
+  - If A: Simplest database design, lowest cost, but limited capacity
+  - If B: Moderate complexity, good for production, requires optimization
+  - If C: Complex database design, high capacity, requires partitioning
+  - If D: Most complex, highest capacity, requires distributed architecture
+
+Decision Required: IMPORTANT - Affects scaling
+
+
+Q20: SCALING STRATEGY
+---------------------
+Question: Vertical, horizontal, or both?
+
+Sub-questions:
+  1. Should we use vertical scaling (larger instances) or horizontal scaling (multiple instances)?
+  2. Or start with vertical and scale to horizontal when needed?
+  3. What's the expected load growth (e.g., linear, exponential)?
+  4. Should we use auto-scaling, or manual scaling?
+  5. What's the cost difference between vertical and horizontal?
+  6. What's the acceptable downtime for scaling operations?
+
+Options:
+  A) Vertical only (single large instance, simpler but limited)
+  B) Horizontal (multiple instances, complex but scalable)
+  C) Both (start vertical, scale horizontal when needed)
+
+Impact:
+  - If A: Simplest deployment, lowest complexity, but limited capacity, may hit limits
+  - If B: Most scalable, best for load, but complex deployment, requires load balancing
+  - If C: Flexible, good for growth, but requires migration strategy, moderate complexity
+
+Decision Required: IMPORTANT - Affects deployment
+
+
+================================================================================
+DESIGN QUESTIONS (CAN ANSWER LATER)
+================================================================================
+
+Q21: UI/UX STYLE
+----------------
+Question: Slack-style, WhatsApp-style, Medical exam interface, or Custom?
+
+Sub-questions:
+  1. Should we use a familiar chat style (Slack, WhatsApp) or custom medical exam interface?
+  2. How should we display structured information (Labs, Imaging) in a chat interface?
+  3. Should the interface feel casual/engaging or professional/clinical?
+  4. Do we need separate panels for information display, or integrate into chat?
+  5. What's the visual hierarchy (chat vs information vs controls)?
+  6. Should we use medical terminology and clinical design elements?
+
+Options:
+  A) Slack-style (familiar, clean, good for structured information)
+  B) WhatsApp-style (simple, mobile-friendly, casual)
+  C) Medical exam interface (professional, clinical, optimized for medical context)
+  D) Custom design (unique, branded, optimized for our use case)
+
+Recommendation: C (Medical exam interface) for professional feel
+
+Impact:
+  - If A: Familiar UX, easier adoption, but may feel too casual
+  - If B: Simple UX, mobile-friendly, but may not handle structured information well
+  - If C: Professional feel, good for medical context, but may feel less engaging
+  - If D: Best fit for use case, but requires more design work
+
+Decision Required: IMPORTANT - Affects UI design
+
+
+Q22: MOBILE SUPPORT
+-------------------
+Question: Desktop only, mobile web, or both?
+
+Sub-questions:
+  1. Should we support mobile web, or desktop only?
+  2. What percentage of users will use mobile vs desktop?
+  3. Should we optimize for mobile-first or desktop-first?
+  4. How do we handle complex information display (Labs, Imaging) on small screens?
+  5. Should we have different layouts for mobile vs desktop?
+  6. What's the minimum screen size we need to support (e.g., iPhone SE, iPad)?
+
+Options:
+  A) Desktop only (simpler, optimized for large screens)
+  B) Mobile web (responsive, optimized for small screens)
+  C) Both (responsive design, works on all screen sizes)
+
+Recommendation: C (Both) for accessibility
+
+Impact:
+  - If A: Simplest design, best desktop experience, but excludes mobile users
+  - If B: Good for mobile users, but may compromise desktop experience
+  - If C: Best accessibility, works everywhere, but more complex, requires more testing
+
+Decision Required: IMPORTANT - Affects UI design
+
+
+Q23: ACCESSIBILITY
+------------------
+Question: Basic, WCAG 2.1 AA, or AAA?
+
+Sub-questions:
+  1. What level of WCAG compliance do we need (Basic, AA, AAA)?
+  2. Are there legal requirements (ADA, Section 508) that apply?
+  3. What percentage of users may have disabilities?
+  4. Should we prioritize keyboard navigation, screen readers, or both?
+  5. How do we handle complex information display (Labs, Imaging) for screen readers?
+  6. What's the acceptable additional development time (e.g., 10%, 30%, 50%)?
+
+Options:
+  A) Basic (keyboard navigation, minimal compliance)
+  B) WCAG 2.1 AA (standard compliance, good accessibility)
+  C) WCAG 2.1 AAA (comprehensive compliance, best accessibility)
+
+Recommendation: B (WCAG 2.1 AA) for POC
+
+Impact:
+  - If A: Minimal development time, but limited accessibility, may not meet legal requirements
+  - If B: Standard compliance, good accessibility, meets most legal requirements, moderate development time
+  - If C: Best accessibility, meets all legal requirements, but significant development time
+
+Decision Required: IMPORTANT - Affects development time
+
+
+Q24: INTERNATIONALIZATION
+--------------------------
+Question: English only, English + 1-2 languages, or full i18n?
+
+Sub-questions:
+  1. Should POC be English only, or multi-language from start?
+  2. What languages do we need for production (e.g., Spanish, French, Chinese)?
+  3. Should we translate UI, cases, or both?
+  4. Do we need RTL (right-to-left) support for Arabic/Hebrew?
+  5. Should we use professional translators or AI translation?
+  6. How do we handle medical terminology translation (may need medical translators)?
+
+Options:
+  A) English only (POC, simplest, no i18n needed)
+  B) English + 1-2 languages (production, moderate complexity)
+  C) Full i18n (many languages, high complexity)
+
+Recommendation: A (English only) for POC
+
+Impact:
+  - If A: Simplest, fastest development, but limits international users
+  - If B: Moderate complexity, good for key markets, requires translation system
+  - If C: High complexity, broadest reach, but significant development and maintenance effort
+
+Decision Required: IMPORTANT - Affects architecture
+
+
+================================================================================
+BUSINESS QUESTIONS (CAN ANSWER LATER)
+================================================================================
+
+Q25: TARGET USERS
+-----------------
+Question: Surgical residents, Dermatology residents, All medical professionals, or Multi-specialty?
+
+Sub-questions:
+  1. Should POC target surgical residents only (ABPS oral boards)?
+  2. Or dermatology residents (as per simmed-prd.md)?
+  3. Or all medical professionals (broad appeal)?
+  4. Or multiple specialties from start (multi-specialty)?
+  5. What's the primary use case (exam prep, continuing education, skill assessment)?
+  6. Should we focus on one specialty for POC and expand later?
+
+Options:
+  A) Surgical residents (ABPS oral boards, focused POC)
+  B) Dermatology residents (dermatology focus, as per simmed-prd.md)
+  C) All medical professionals (broad appeal, complex)
+  D) Multi-specialty from start (broadest appeal, most complex)
+
+Recommendation: A (Surgical residents) for focused POC
+
+Impact:
+  - If A: Focused POC, easier to validate, aligns with e2e-prd.md, can expand later
+  - If B: Focused POC, aligns with simmed-prd.md, but different from e2e-prd.md
+  - If C: Broad appeal, but complex, may dilute focus
+  - If D: Broadest appeal, but most complex, may delay POC
+
+Decision Required: IMPORTANT - Affects marketing and features
+
+
+Q26: PRICING MODEL
+------------------
+Question: Free, Subscription, Per-case, or Institutional?
+
+Sub-questions:
+  1. Should POC be free, or charge from start?
+  2. What's the target pricing for production (subscription, per-case, institutional)?
+  3. What's the expected revenue per user (e.g., $10/month, $5 per case)?
+  4. Should we have different pricing tiers (e.g., free, basic, premium)?
+  5. Should we offer institutional licensing for medical schools/hospitals?
+  6. How does pricing affect adoption and user acquisition?
+
+Options:
+  A) Free (POC, no revenue, good for adoption)
+  B) Subscription ($X/month, predictable revenue, good for regular users)
+  C) Per-case ($X per case, pay-as-you-go, good for occasional users)
+  D) Institutional (site license, high revenue, requires sales)
+
+Recommendation: A (Free) for POC
+
+Impact:
+  - If A: Best for adoption, but no revenue, need funding
+  - If B: Predictable revenue, but may limit adoption, good for regular users
+  - If C: Flexible pricing, but unpredictable revenue, good for occasional users
+  - If D: High revenue potential, but requires sales effort, good for institutions
+
+Decision Required: IMPORTANT - Affects business model
+
+
+Q27: CONTENT STRATEGY
+---------------------
+Question: Internal team, Medical educators, Community contributors, or AI-generated?
+
+Sub-questions:
+  1. Should we create cases internally, or outsource to medical educators?
+  2. Or allow community contributors to create cases?
+  3. Or use AI to generate cases (with expert validation)?
+  4. What's the quality control process (e.g., expert review, peer review)?
+  5. How many cases do we need for POC (e.g., 10, 50, 100)?
+  6. What's the expected case creation rate (e.g., 1 per week, 10 per month)?
+
+Options:
+  A) Internal team (controlled quality, but limited capacity)
+  B) Medical educators (expert content, high quality, but requires compensation)
+  C) Community contributors (scalable, but quality varies, needs review)
+  D) AI-generated (fast, but needs validation, requires expert review)
+
+Recommendation: B (Medical educators) for POC quality
+
+Impact:
+  - If A: Best quality control, but slow, limited capacity
+  - If B: High quality, expert content, but requires budget for educators
+  - If C: Scalable, community-driven, but quality varies, needs review process
+  - If D: Fastest, scalable, but needs validation, may have quality issues
+
+Decision Required: IMPORTANT - Affects content pipeline
+
+
+================================================================================
+QUICK DECISION MATRIX
+================================================================================
+
+Priority | Question | Recommendation | Impact if Different
+---------|----------|----------------|---------------------
+CRITICAL | Q1: Product Model | Oral Boards | Complete redesign needed
+CRITICAL | Q2: Case Structure | Case = One Simulation | Replace Test/Scenario models
+CRITICAL | Q3: Specialty | Surgical/ABPS | Affects case library
+CRITICAL | Q4: Turn Limit | Warning at 15, stop at 18 | Affects UX
+CRITICAL | Q5: Info Parsing | Hybrid (keyword + LLM) | Affects dialogue system
+CRITICAL | Q6: Phase Transition | Buttons + NLP | Affects UX
+CRITICAL | Q7: Heuristic Config | Templates + editor | Affects case creation
+CRITICAL | Q8: LLM Model | GPT-4 both | Affects cost & quality
+CRITICAL | Q9: Evaluation | Batch only | Affects architecture
+CRITICAL | Q10: Session | No pause | Affects session management
+IMPORTANT | Q11: Complications | Automatic | Affects case design
+IMPORTANT | Q12: Scoring Display | Only at end | Affects UX
+IMPORTANT | Q13: History Length | Full conversation | Affects evaluation quality
+IMPORTANT | Q14: Examiner | Consistent | Affects prompt engineering
+IMPORTANT | Q15: Golden Responses | In feedback | Affects educational value
+IMPORTANT | Q16: Cost Budget | TBD | Affects optimization
+IMPORTANT | Q17: Concurrent Users | TBD | Affects architecture
+IMPORTANT | Q18: Response Time | 1-2.5s | Affects UX
+IMPORTANT | Q19: Storage | TBD | Affects scaling
+IMPORTANT | Q20: Scaling | TBD | Affects deployment
+LATER | Q21: UI Style | Medical exam interface | Affects UI design
+LATER | Q22: Mobile | Both | Affects UI design
+LATER | Q23: Accessibility | WCAG 2.1 AA | Affects dev time
+LATER | Q24: i18n | English only | Affects architecture
+LATER | Q25: Target Users | Surgical residents | Affects marketing
+LATER | Q26: Pricing | Free (POC) | Affects business model
+LATER | Q27: Content | Medical educators | Affects content pipeline
+
+
+================================================================================
+RECOMMENDED DECISION TIMELINE
+================================================================================
+
+WEEK 1 (Before Implementation)
+  [ ] Answer Q1-Q10 (Critical questions)
+  [ ] Answer Q11-Q15 (Important questions)
+  [ ] Answer Q16-Q20 (Technical questions)
+
+WEEK 2 (During Implementation)
+  [ ] Answer Q21-Q24 (Design questions)
+  [ ] Answer Q25-Q27 (Business questions)
+
+
+================================================================================
+NEXT STEPS
+================================================================================
+
+1. Schedule Stakeholder Meeting: Review all questions
+2. Prioritize Questions: Focus on critical ones first
+3. Document Decisions: Update architecture doc with decisions
+4. Proceed with Implementation: Start Phase 1 after critical questions answered
+
+
+================================================================================
+DOCUMENT STATUS
+================================================================================
+
+Document Status: Concise Version - For Quick Reference
+Full Version: See STAKEHOLDER_QUESTIONS.md for detailed explanations and examples
+

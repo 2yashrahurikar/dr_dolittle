@@ -1,0 +1,85 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: medical_prep_mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: medical_prep_db
+    networks:
+      - medical_prep_network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017 --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Qdrant disabled - uncomment when needed
+  # qdrant:
+  #   image: qdrant/qdrant:latest
+  #   container_name: medical_prep_qdrant
+  #   ports:
+  #     - "6333:6333"
+  #     - "6334:6334"
+  #   volumes:
+  #     - qdrant_data:/qdrant/storage
+  #   networks:
+  #     - medical_prep_network
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:6333/health"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+
+  backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: medical_prep_backend
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./server:/app
+    env_file:
+      - ./server/.env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      # Qdrant disabled - uncomment when needed
+      # qdrant:
+      #   condition: service_healthy
+    networks:
+      - medical_prep_network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: medical_prep_frontend
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+      - /app/.next
+    env_file:
+      - ./client/.env.local
+    depends_on:
+      - backend
+    networks:
+      - medical_prep_network
+    command: npm run dev -- -p 3001
+
+networks:
+  medical_prep_network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  # qdrant_data:  # Disabled - uncomment when needed
+
