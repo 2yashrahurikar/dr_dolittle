@@ -81,4 +81,3 @@ See `.env.example` files in `client/` and `server/` directories.
 ## License
 
 Proprietary
-
